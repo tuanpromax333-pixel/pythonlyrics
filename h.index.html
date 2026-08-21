@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Lyrics Pro Max - Ultimate Terminal Edition | 9:16</title>
+    <style>
+        /* ============ BIẾN MÀU & CẤU HÌNH TỔNG HỢP ============ */
+        :root {
+            --bg-color: #0D0D0D;
+            --editor-bg: #1A1A2E;
+            --terminal-bg: #0A0A0A;
+            --text-color: #FFE600;
+            --rainbow-glow: rgba(255, 230, 0, 0.6);
+            --code-keyword: #C792EA;
+            --code-function: #82AAFF;
+            --code-string: #C3E88D;
+            --code-comment: #546E7A;
+            --code-variable: #F07178;
+            --code-operator: #89DDFF;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', monospace;
+            --scanline-opacity: 0.08;
+            --noise-opacity: 0.1;
+            --rainbow-speed: 3s;
+            --glow-radius: 10px;
+            --glow-opacity: 0.5;
+            --button-bg: #1E1E1E;
+            --button-hover: #2D2D2D;
+            --button-border: #3D3D3D;
+            --button-text: #FFE600;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 9/16;
+            max-height: 100vh;
+            width: auto;
+            margin: 0 auto;
+        }
+
+        .scanlines-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 2px,
+                rgba(0, 0, 0, 0.25) 2px,
+                rgba(0, 0, 0, 0.25) 4px
+            );
+            opacity: var(--scanline-opacity);
+        }
+
+        .noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 11;
+            opacity: var(--noise-opacity);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+            background-repeat: repeat;
+            animation: noise-shift 0.4s steps(4) infinite;
+        }
+
+        @keyframes noise-shift {
+            0% { background-position: 0 0; }
+            25% { background-position: -40px 20px; }
+            50% { background-position: 30px -30px; }
+            75% { background-position: -20px 40px; }
+            100% { background-position: 0 0; }
+        }
+
+        .main-container {
+            position: relative;
+            z-index: 5;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            animation: slow-zoom 24s ease-in-out forwards;
+        }
+
+        @keyframes slow-zoom {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.03); }
+        }
+
+        .camera-shake {
+            animation: shake 0.3s ease-in-out 2;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0) scale(1.03); }
+            25% { transform: translate(-3px, 2px) scale(1.03); }
+            50% { transform: translate(3px, -2px) scale(1.03); }
+            75% { transform: translate(-2px, -3px) scale(1.03); }
+        }
+
+        .editor-section {
+            height: 60%;
+            background-color: var(--editor-bg);
+            border-bottom: 2px solid #2A2A4A;
+            padding: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #2A2A4A;
+        }
+
+        .window-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .dot-red { background-color: #FF5F56; }
+        .dot-yellow { background-color: #FFBD2E; }
+        .dot-green { background-color: #27C93F; }
+
+        .editor-title {
+            color: #666;
+            font-size: 0.8rem;
+            margin-left: 10px;
+            letter-spacing: 1px;
+        }
+
+        .code-content {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            line-height: 1.8;
+            overflow: hidden;
+            color: #B0B0C0;
+        }
+
+        .code-line {
+            display: block;
+            white-space: pre;
+        }
+
+        .line-number {
+            color: #444;
+            margin-right: 10px;
+            user-select: none;
+        }
+
+        .keyword { color: var(--code-keyword); font-weight: bold; }
+        .function { color: var(--code-function); }
+        .string { color: var(--code-string); }
+        .comment { color: var(--code-comment); font-style: italic; }
+        .variable { color: var(--code-variable); }
+        .operator { color: var(--code-operator); }
+
+        .terminal-section {
+            height: 40%;
+            background-color: var(--terminal-bg);
+            padding: 15px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            color: #666;
+            font-size: 0.7rem;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .terminal-output {
+            flex: 1;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.8;
+        }
+
+        .terminal-line {
+            display: block;
+            min-height: 1.6em;
+            position: relative;
+            opacity: 0.7;
+            transition: opacity 0.3s ease;
+        }
+
+        .terminal-line.active {
+            opacity: 1;
+            text-shadow: 0 0 15px var(--rainbow-glow);
+        }
+
+        .terminal-line.completed {
+            opacity: 0.5;
+        }
+
+        .rainbow-text {
+            background: linear-gradient(
+                90deg,
+                #FF0000, #FF8C00, #FFD700, #00FF00, #00BFFF, #8B00FF, #FF0000
+            );
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            animation: rainbowFlow var(--rainbow-speed) linear infinite;
+            filter: drop-shadow(0 0 var(--glow-radius) rgba(255, 255, 255, var(--glow-opacity)))
+                   drop-shadow(0 0 20px rgba(255, 100, 100, 0.3))
+                   drop-shadow(0 0 30px rgba(100, 100, 255, 0.2));
+        }
+
+        @keyframes rainbowFlow {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 300% 50%; }
+        }
+
+        .char-bounce {
+            display: inline-block;
+            animation: charBounce 0.15s ease-out;
+        }
+
+        @keyframes charBounce {
+            0% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .rgb-glitch {
+            animation: rgbGlitch 0.1s steps(2) 2;
+            position: relative;
+        }
+
+        @keyframes rgbGlitch {
+            0% { 
+                text-shadow: 2px 0 #FF0000, -2px 0 #00FFFF;
+                transform: translate(0, 0);
+            }
+            50% { 
+                text-shadow: -2px 0 #FF0000, 2px 0 #00FFFF;
+                transform: translate(1px, -1px);
+            }
+            100% { 
+                text-shadow: 0 0 #FF0000, 0 0 #00FFFF;
+                transform: translate(0, 0);
+            }
+        }
+
+        .cursor-rgb {
+            display: inline-block;
+            width: 10px;
+            height: 1.2em;
+            margin-left: 3px;
+            vertical-align: text-bottom;
+            background: linear-gradient(
+                90deg,
+                #FF0000, #FF8C00, #FFD700, #00FF00, #00BFFF, #8B00FF, #FF0000
+            );
+            background-size: 300% 100%;
+            animation: rainbowFlow var(--rainbow-speed) linear infinite,
+                      cursorBlink 0.5s step-end infinite;
+        }
+
+        .cursor-block {
+            display: inline-block;
+            width: 10px;
+            height: 1.2em;
+            background-color: var(--text-color);
+            margin-left: 3px;
+            vertical-align: text-bottom;
+            animation: cursorBlockBlink 0.5s step-end infinite;
+        }
+
+        .cursor-line {
+            display: inline-block;
+            width: 10px;
+            height: 2px;
+            background-color: var(--text-color);
+            margin-left: 3px;
+            vertical-align: bottom;
+            animation: cursorLineBlink 1s step-end infinite;
+        }
+
+        @keyframes cursorBlockBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        @keyframes cursorLineBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .command-line {
+            color: #666;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            gap: 10px;
+            opacity: 0.3;
+            transition: opacity 0.3s ease;
+        }
+
+        .controls:hover {
+            opacity: 1;
+        }
+
+        .btn {
+            font-family: var(--font-mono);
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            border: 1px solid var(--button-border);
+            padding: 10px 18px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background-color: var(--button-hover);
+            border-color: var(--text-color);
+            box-shadow: 0 0 15px rgba(255, 230, 0, 0.2);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            border-color: var(--button-border);
+            box-shadow: none;
+        }
+
+        .btn-icon {
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                aspect-ratio: 9/16;
+                width: 100%;
+                height: 100vh;
+            }
+            
+            .code-content {
+                font-size: 0.65rem;
+                line-height: 1.6;
+            }
+            
+            .terminal-output {
+                font-size: 0.8rem;
+                line-height: 1.6;
+            }
+            
+            .controls {
+                bottom: 20px;
+                right: 20px;
+                opacity: 0.5;
+            }
+            
+            .btn {
+                padding: 8px 14px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="scanlines-overlay"></div>
+    <div class="noise-overlay"></div>
+
+    <div class="main-container" id="mainContainer">
+        
+        <div class="editor-section">
+            <div class="editor-header">
+                <div class="window-dots">
+                    <div class="dot dot-red"></div>
+                    <div class="dot dot-yellow"></div>
+                    <div class="dot dot-green"></div>
+                </div>
+                <span class="editor-title">lyrics.py - Python Lyrics Terminal Pro Max</span>
+            </div>
+            <div class="code-content" id="codeContent"></div>
+        </div>
+
+        <div class="terminal-section">
+            <div class="terminal-header">Terminal Output - Console</div>
+            <div class="terminal-output" id="terminalOutput"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="btnStart" onclick="startScript()">
+            <span class="btn-icon">▶</span> Start
+        </button>
+        <button class="btn" id="btnPause" onclick="togglePause()" disabled>
+            <span class="btn-icon" id="pauseIcon">⏸</span> 
+            <span id="pauseText">Pause</span>
+        </button>
+        <button class="btn" id="btnReset" onclick="resetScript()">
+            <span class="btn-icon">↺</span> Reset
+        </button>
+    </div>
+
+    <script>
+        const lyricsData = [
+            { 
+                text: "Vài câu nói có khiến người thay đổi", 
+                timing: 2.0, 
+                charDelay: 90,
+                keywords: ["thay", "đổi"],
+                useRainbow: true,
+                useGlitch: false
+            },
+            { 
+                text: "Có khiến bờ môi ấm êm", 
+                timing: 5.0, 
+                charDelay: 85,
+                keywords: ["môi", "ấm"],
+                useRainbow: true,
+                useGlitch: false
+            },
+            { 
+                text: "Nay chỉ còn trong nỗi nhớ", 
+                timing: 8.0, 
+                charDelay: 100,
+                keywords: ["nỗi", "nhớ"],
+                useRainbow: true,
+                useGlitch: true
+            },
+        ];
+
+        const codeLines = [
+            { text: "import time", type: "keyword" },
+            { text: "import sys", type: "keyword" },
+            { text: "from rainbow import GradientText", type: "keyword" },
+            { text: "", type: "empty" },
+            { text: "# Lyrics data with rainbow gradient effect", type: "comment" },
+            { text: "lyrics_data = [", type: "variable" },
+            { text: "    \"Vài câu nói có khiến người thay đổi\",", type: "string" },
+            { text: "    \"Có khiến bờ môi ấm êm\",", type: "string" },
+            { text: "    \"Nay chỉ còn trong nỗi nhớ\",", type: "string" },
+            { text: "]", type: "variable" },
+            { text: "", type: "empty" },
+            { text: "def typewriter_effect(text, char_delay):", type: "keyword" },
+            { text: "    \"\"\"Kinetic typing with RGB glitch on keywords\"\"\"", type: "comment" },
+            { text: "    gradient = GradientText(rainbow=True)", type: "function" },
+            { text: "    for char in text:", type: "keyword" },
+            { text: "        gradient.print(char, end='', flush=True)", type: "function" },
+            { text: "        time.sleep(char_delay)", type: "function" },
+            { text: "", type: "empty" },
+            { text: "def play_lyrics():", type: "keyword" },
+            { text: "    for line in lyrics_data:", type: "keyword" },
+            { text: "        typewriter_effect(line, 0.08)", type: "function" },
+            { text: "        print()", type: "function" },
+            { text: "", type: "empty" },
+            { text: "if __name__ == \"__main__\":", type: "keyword" },
+            { text: "    play_lyrics()", type: "function" },
+        ];
+
+        const terminalOutput = document.getElementById('terminalOutput');
+        const codeContent = document.getElementById('codeContent');
+        const mainContainer = document.getElementById('mainContainer');
+        let timeouts = [];
+        let isPaused = false;
+        let isRunning = false;
+        let scriptStarted = false;
+        let currentLineIndex = 0;
+        let lineDataMap = new Map(); // Lưu trữ lineData để tránh lặp
+
+        function displayCode() {
+            codeContent.innerHTML = '';
+            codeLines.forEach((line, index) => {
+                const lineElement = document.createElement('span');
+                lineElement.className = 'code-line';
+                
+                const lineNumber = document.createElement('span');
+                lineNumber.className = 'line-number';
+                lineNumber.textContent = (index + 1).toString().padStart(3, ' ');
+                
+                lineElement.appendChild(lineNumber);
+                
+                if (line.type === 'keyword') {
+                    const span = document.createElement('span');
+                    span.className = 'keyword';
+                    span.textContent = line.text;
+                    lineElement.appendChild(span);
+                } else if (line.type === 'string') {
+                    const span = document.createElement('span');
+                    span.className = 'string';
+                    span.textContent = line.text;
+                    lineElement.appendChild(span);
+                } else if (line.type === 'comment') {
+                    const span = document.createElement('span');
+                    span.className = 'comment';
+                    span.textContent = line.text;
+                    lineElement.appendChild(span);
+                } else if (line.type === 'variable') {
+                    const span = document.createElement('span');
+                    span.className = 'variable';
+                    span.textContent = line.text;
+                    lineElement.appendChild(span);
+                } else if (line.type === 'function') {
+                    const span = document.createElement('span');
+                    span.className = 'function';
+                    span.textContent = line.text;
+                    lineElement.appendChild(span);
+                } else if (line.type === 'empty') {
+                    lineElement.textContent = '';
+                }
+                
+                codeContent.appendChild(lineElement);
+            });
+        }
+
+        function createTerminalLine(text, isCommand = false, useRainbow = true, uniqueId = null) {
+            const line = document.createElement('span');
+            line.className = 'terminal-line active';
+            
+            if (isCommand) {
+                line.classList.add('command-line');
+            } else if (useRainbow) {
+                line.classList.add('rainbow-text');
+            }
+            
+            // Tạo text node riêng biệt
+            const textNode = document.createTextNode('');
+            line.appendChild(textNode);
+            
+            // Tạo cursor
+            const cursor = document.createElement('span');
+            if (useRainbow && !isCommand) {
+                cursor.className = 'cursor-rgb';
+            } else {
+                cursor.className = 'cursor-block';
+            }
+            line.appendChild(cursor);
+            
+            terminalOutput.appendChild(line);
+            
+            // Lưu vào map nếu có uniqueId
+            if (uniqueId) {
+                lineDataMap.set(uniqueId, { line, textNode, cursor, text, isCommand, useRainbow });
+            }
+            
+            return { line, textNode, cursor, text, isCommand, useRainbow };
+        }
+
+        function typeLine(lineData, charDelay, keywords = [], useGlitch = false, uniqueId = null) {
+            const { line, textNode, cursor, text, isCommand, useRainbow } = lineData;
+            let charIndex = 0;
+            const totalChars = text.length;
+            
+            function typeNextChar() {
+                if (isPaused) return;
+                
+                if (charIndex <= totalChars) {
+                    // Cập nhật text - CHỈ cập nhật textNode, không thêm gì khác
+                    if (textNode && textNode.parentNode) {
+                        textNode.textContent = text.substring(0, charIndex);
+                    }
+                    
+                    // Kinetic Bounce cho ký tự mới
+                    if (charIndex > 0 && charIndex <= totalChars && !isCommand) {
+                        triggerCharBounce(line);
+                    }
+                    
+                    // RGB Glitch cho keywords
+                    if (useGlitch && keywords && keywords.length > 0) {
+                        const currentText = text.substring(0, charIndex);
+                        keywords.forEach(keyword => {
+                            if (currentText.endsWith(keyword)) {
+                                triggerRGBGlitch(line);
+                            }
+                        });
+                    }
+                    
+                    charIndex++;
+                    const delay = (charIndex <= 3) ? charDelay * 1.5 : charDelay;
+                    
+                    if (!isPaused) {
+                        const timeoutId = setTimeout(typeNextChar, delay);
+                        timeouts.push(timeoutId);
+                    }
+                } else {
+                    // Hoàn thành dòng
+                    line.classList.remove('active');
+                    line.classList.add('completed');
+                    
+                    // Chuyển cursor sang dạng line
+                    if (cursor) {
+                        cursor.className = 'cursor-line';
+                        cursor.style.animation = 'cursorLineBlink 1s step-end infinite';
+                        
+                        // Nếu là dòng lyrics cuối cùng
+                        if (uniqueId === 'lyrics_' + (lyricsData.length - 1)) {
+                            cursor.style.display = 'inline-block';
+                            cursor.style.animation = 'rainbowFlow 3s linear infinite, cursorLineBlink 1.5s step-end infinite';
+                            
+                            // Fade out sau 2 giây
+                            const fadeTimeout = setTimeout(() => {
+                                document.body.style.transition = 'opacity 2s ease';
+                                document.body.style.opacity = '0';
+                            }, 2000);
+                            timeouts.push(fadeTimeout);
+                        } else {
+                            cursor.style.display = 'none';
+                        }
+                    }
+                }
+            }
+            
+            typeNextChar();
+        }
+
+        function triggerCharBounce(line) {
+            // Đơn giản hóa - chỉ thêm class tạm thời
+            line.classList.add('char-bounce');
+            setTimeout(() => {
+                line.classList.remove('char-bounce');
+            }, 150);
+        }
+
+        function triggerRGBGlitch(line) {
+            line.classList.add('rgb-glitch');
+            
+            const text = line.textContent || '';
+            if (text.includes('nỗi') || text.includes('nhớ')) {
+                mainContainer.classList.add('camera-shake');
+                setTimeout(() => {
+                    mainContainer.classList.remove('camera-shake');
+                }, 300);
+            }
+            
+            setTimeout(() => {
+                line.classList.remove('rgb-glitch');
+            }, 200);
+        }
+
+        function startScript() {
+            if (scriptStarted && !isPaused) return;
+            
+            const btnStart = document.getElementById('btnStart');
+            const btnPause = document.getElementById('btnPause');
+            
+            if (!scriptStarted) {
+                scriptStarted = true;
+                isRunning = true;
+                btnStart.disabled = true;
+                btnPause.disabled = false;
+                
+                // Xóa output cũ
+                terminalOutput.innerHTML = '';
+                lineDataMap.clear();
+                
+                // Hiển thị code
+                displayCode();
+                
+                // Dòng lệnh khởi động
+                const commandLine = createTerminalLine('> python3 -m lyrics.py --rainbow --glitch', true, false, 'command');
+                typeLine(commandLine, 50, [], false, 'command');
+                
+                // Lên lịch cho các dòng lyrics
+                lyricsData.forEach((item, index) => {
+                    const startDelay = item.timing * 1000;
+                    const uniqueId = 'lyrics_' + index;
+                    
+                    const timeoutId = setTimeout(() => {
+                        if (!isPaused && !lineDataMap.has(uniqueId)) {
+                            const lineData = createTerminalLine(item.text, false, item.useRainbow, uniqueId);
+                            typeLine(lineData, item.charDelay, item.keywords, item.useGlitch, uniqueId);
+                        }
+                    }, startDelay);
+                    
+                    timeouts.push(timeoutId);
+                });
+                
+            } else if (isPaused) {
+                isPaused = false;
+                isRunning = true;
+                btnStart.disabled = true;
+                btnStart.innerHTML = '<span class="btn-icon">▶</span> Start';
+                btnPause.innerHTML = '<span class="btn-icon">⏸</span> <span>Pause</span>';
+            }
+        }
+
+        function togglePause() {
+            if (!scriptStarted || !isRunning) return;
+            
+            const btnPause = document.getElementById('btnPause');
+            const btnStart = document.getElementById('btnStart');
+            
+            if (!isPaused) {
+                isPaused = true;
+                isRunning = false;
+                btnPause.innerHTML = '<span class="btn-icon">▶</span> <span>Resume</span>';
+                btnStart.disabled = false;
+                btnStart.innerHTML = '<span class="btn-icon">▶</span> Resume';
+            } else {
+                isPaused = false;
+                isRunning = true;
+                btnPause.innerHTML = '<span class="btn-icon">⏸</span> <span>Pause</span>';
+                btnStart.disabled = true;
+                btnStart.innerHTML = '<span class="btn-icon">▶</span> Start';
+            }
+        }
+
+        function resetScript() {
+            timeouts.forEach(t => clearTimeout(t));
+            timeouts = [];
+            
+            isPaused = false;
+            isRunning = false;
+            scriptStarted = false;
+            
+            terminalOutput.innerHTML = '';
+            codeContent.innerHTML = '';
+            lineDataMap.clear();
+            
+            document.body.style.transition = 'opacity 0.5s ease';
+            document.body.style.opacity = '1';
+            
+            setTimeout(() => {
+                document.body.style.transition = '';
+            }, 500);
+            
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnStart').innerHTML = '<span class="btn-icon">▶</span> Start';
+            document.getElementById('btnPause').disabled = true;
+            document.getElementById('btnPause').innerHTML = '<span class="btn-icon">⏸</span> <span>Pause</span>';
+            
+            mainContainer.style.animation = 'none';
+            mainContainer.offsetHeight;
+            mainContainer.style.animation = 'slow-zoom 24s ease-in-out forwards';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Space') {
+                e.preventDefault();
+                if (!scriptStarted) {
+                    startScript();
+                } else {
+                    togglePause();
+                }
+            } else if (e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
+                resetScript();
+            }
+        });
+
+        console.log('%c🌈 Python Lyrics Pro Max - Ultimate Terminal Edition', 'color: #FFD700; font-size: 18px; font-weight: bold;');
+        console.log('%c🎵 Bài hát: Vài câu nói có khiến người thay đổi', 'color: #FFE600; font-size: 14px;');
+        console.log('%c🎨 Hiệu ứng: Rainbow Gradient + Neon Glow + RGB Glitch + Kinetic Bounce', 'color: #C792EA; font-size: 12px;');
+        console.log('%c⌨️ Phím tắt: [Space] = Start/Pause | [R] = Reset', 'color: #82AAFF; font-size: 12px;');
+    </script>
+</body>
+</html>
